@@ -1,20 +1,35 @@
-//
-//  task_chainTechApp.swift
-//  task-chainTech
-//
-//  Created by Geeta manek on 05/08/25.
-//
-
+// task_chainTechApp.swift
 import SwiftUI
 
 @main
 struct task_chainTechApp: App {
-    let persistenceController = PersistenceController.shared
+    @Environment(\.scenePhase) private var scenePhase
+    @StateObject private var persistence = PersistenceController.shared
+    @StateObject private var biometric = BiometricService()
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
-                .environment(\.managedObjectContext, persistenceController.container.viewContext)
+            ZStack {
+                HomeView()
+                    .environment(\.managedObjectContext, persistence.container.viewContext)
+                    .environmentObject(persistence)
+                    .blur(radius: biometric.isUnlocked ? 0 : 12)
+                    .disabled(!biometric.isUnlocked)
+
+                if !biometric.isUnlocked {
+                    Color.black.opacity(0.02).ignoresSafeArea()
+                }
+            }
+            .onChange(of: scenePhase) { _, newPhase in
+                switch newPhase {
+                case .background, .inactive:
+                    biometric.relock()
+                case .active:
+                    biometric.unlockIfNeeded(reason: "Unlock to access your passwords")
+                @unknown default:
+                    break
+                }
+            }
         }
     }
 }
